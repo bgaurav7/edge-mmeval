@@ -27,6 +27,31 @@ def rougeL(hyp, refs):
     return max(sc.score(ref, hyp)["rougeL"].fmeasure for ref in refs if ref.strip())
 
 
+def _json_eq(a, b):
+    """Structural equality: key-order-independent, strings case-insensitive, int≈float."""
+    if isinstance(a, dict) and isinstance(b, dict):
+        return set(a) == set(b) and all(_json_eq(a[k], b[k]) for k in a)
+    if isinstance(a, str) and isinstance(b, str):
+        return a.lower() == b.lower()
+    if isinstance(a, (int, float)) and isinstance(b, (int, float)):
+        return a == b  # 6 == 6.0 → True
+    return a == b
+
+def _json_semantic_match(hyp_str, refs):
+    """True if hyp parses as JSON and structurally matches any ref (case-insensitive values)."""
+    try:
+        hyp_obj = json.loads(hyp_str)
+    except Exception:
+        return False
+    for ref_str in refs:
+        try:
+            if _json_eq(hyp_obj, json.loads(ref_str)):
+                return True
+        except Exception:
+            continue
+    return False
+
+
 def score_structured(hyp, row):
     """Format validity + content correctness for structured output cases."""
     ct         = row.get("constraint_type", "")
@@ -41,6 +66,10 @@ def score_structured(hyp, row):
             format_ok = True
         except Exception:
             format_ok = False
+        # Semantic match: handles key ordering, whitespace, case-insensitive string values.
+        # Returns 1.0 immediately — makes string-level variant lists largely unnecessary.
+        if format_ok and _json_semantic_match(hyp, refs):
+            return True, 1.0
 
     elif ct == "REGEX":
         import re
