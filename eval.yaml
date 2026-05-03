@@ -1,0 +1,35 @@
+name: EdgeMMEval
+description: >
+  Functional evaluation dataset for on-device multimodal
+  inference testing. Covers image, audio, text, multi-turn,
+  and cross-modal combination test cases for LiteRT-LM
+  and similar edge inference frameworks.
+tasks:
+  - id: edgemmeval_image
+    config: default
+    split: test
+    metrics:
+      - bleu
+      - rouge
+  - id: edgemmeval_audio
+    config: default
+    split: test
+    metrics:
+      - bleu
+  - id: edgemmeval_text
+    config: default
+    split: test
+    metrics:
+      - bleu
+      - rouge
+  - id: edgemmeval_multiturn
+    config: default
+    split: test
+    metrics:
+      - rouge
+  - id: edgemmeval_combination
+    config: default
+    split: test
+    metrics:
+      - bleu
+      - rouge
