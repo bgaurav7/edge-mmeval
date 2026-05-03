@@ -26,6 +26,37 @@ def rougeL(hyp, refs):
     sc = rouge_scorer.RougeScorer(["rougeL"], use_stemmer=True)
     return max(sc.score(ref, hyp)["rougeL"].fmeasure for ref in refs if ref.strip())
 
+
+def score_structured(hyp, row):
+    """Format validity + content correctness for structured output cases."""
+    ct         = row.get("constraint_type", "")
+    constraint = row.get("constraint", "")
+    refs       = row.get("reference_variants", [row.get("reference", "")])
+
+    format_ok = False
+    if ct == "JSON_SCHEMA":
+        try:
+            import jsonschema
+            jsonschema.validate(json.loads(hyp), json.loads(constraint))
+            format_ok = True
+        except Exception:
+            format_ok = False
+
+    elif ct == "REGEX":
+        import re
+        try:
+            format_ok = bool(re.fullmatch(constraint, hyp.strip()))
+        except Exception:
+            format_ok = False
+
+    elif ct == "GRAMMAR":
+        # Grammar needs LiteRT-LM runtime to validate properly.
+        # Local approximation: non-empty, no error keywords.
+        format_ok = bool(hyp.strip()) and "error" not in hyp.lower()
+
+    content = bleu1(hyp, refs)
+    return format_ok, round(content, 3)
+
 # ── Demo results (used when results.json not found) ───────────────────────
 DEMO_RESULTS = {
     # Images
@@ -109,6 +140,24 @@ for row in rows:
         skipped.append(tid)
         continue
 
+    if row.get("modality") == "structured_output":
+        format_ok, content = score_structured(hyp, row)
+        passed = format_ok and content >= 0.3
+        scored.append({
+            "test_id":         tid,
+            "modality":        "structured_output",
+            "constraint_type": row.get("constraint_type", ""),
+            "input_modality":  row.get("input_modality", "text"),
+            "concern":         row.get("concern", ""),
+            "hypothesis":      hyp,
+            "reference":       row.get("reference", ""),
+            "metric":          "format+bleu",
+            "format_valid":    format_ok,
+            "score":           content,
+            "passed":          passed,
+        })
+        continue
+
     if task in ROUGE_TASKS:
         score  = rougeL(hyp, refs)
         metric = "ROUGE-L"
@@ -150,7 +199,7 @@ print("─" * 58)
 all_scores   = []
 total_passed = 0
 
-for mod in ["image", "audio", "text", "multiturn", "combination"]:
+for mod in ["image", "audio", "text", "multiturn", "combination", "structured_output"]:
     if mod not in by_mod:
         continue
     mod_scores = [r["score"] for r in by_mod[mod]]
@@ -171,6 +220,21 @@ print(f"\n  Verdict: {verdict}")
 
 if skipped:
     print(f"\n  ⚠ Skipped {len(skipped)} rows (no result found): {', '.join(skipped[:5])}")
+
+# ── Structured output breakdown ────────────────────────────────────────────────
+sto_rows = [r for r in scored if r["modality"] == "structured_output"]
+if sto_rows:
+    print(f"\nSTRUCTURED OUTPUT BREAKDOWN")
+    print("─" * 58)
+    by_ct = {}
+    for r in sto_rows:
+        by_ct.setdefault(r["constraint_type"], []).append(r)
+    for ct, ct_rows in by_ct.items():
+        ct_passed = sum(1 for r in ct_rows if r["passed"])
+        ct_format = sum(1 for r in ct_rows if r.get("format_valid"))
+        ct_avg    = sum(r["score"] for r in ct_rows) / len(ct_rows)
+        print(f"  {ct:<15}  format={ct_format}/{len(ct_rows)}  "
+              f"content_avg={ct_avg:.3f}  passed={ct_passed}/{len(ct_rows)}")
 
 # ── Save report ───────────────────────────────────────────────────────────
 report = {

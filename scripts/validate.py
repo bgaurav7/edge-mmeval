@@ -9,7 +9,11 @@ print(f"Loaded {len(rows)} rows from metadata.jsonl\n")
 
 REQUIRED_FIELDS  = ["test_id", "modality", "file_name", "prompt",
                     "reference", "reference_variants", "tags", "status"]
-VALID_MODALITIES = {"image", "audio", "text", "multiturn", "combination"}
+VALID_MODALITIES = {
+    "image", "audio", "text",
+    "multiturn", "combination",
+    "structured_output",          # constraint-driven format cases
+}
 VALID_STATUSES   = {"ready", "pending"}
 
 errors   = []
@@ -22,10 +26,13 @@ for i, row in enumerate(rows):
 
     ids_seen[tid] = ids_seen.get(tid, 0) + 1
 
-    # Required field check — prompt is not applicable for multiturn/combination
+    # Required field check
+    # structured_output rows may have file_name=null (text input); prompt always present
     for field in REQUIRED_FIELDS:
         if field == "prompt" and mod in ("multiturn", "combination"):
             continue
+        if field == "file_name" and mod == "structured_output":
+            continue   # file_name is optional for text-input STO rows
         if field not in row:
             errors.append(f"{tid}: missing required field '{field}'")
 
@@ -65,6 +72,42 @@ for i, row in enumerate(rows):
     if mod in ("multiturn", "combination"):
         if fn and not os.path.exists(os.path.join("data/test", fn)):
             warnings.append(f"{tid}: primary file_name not found → data/test/{fn}")
+
+    # ── Structured output specific checks ─────────────────────────────────────
+    if mod == "structured_output":
+        if "constraint_type" not in row:
+            errors.append(f"{tid}: structured_output row missing 'constraint_type'")
+        elif row["constraint_type"] not in ("JSON_SCHEMA", "REGEX", "GRAMMAR"):
+            errors.append(f"{tid}: unknown constraint_type '{row['constraint_type']}'")
+
+        if "constraint" not in row or not row["constraint"]:
+            errors.append(f"{tid}: structured_output row missing 'constraint'")
+
+        if "input_modality" not in row:
+            errors.append(f"{tid}: structured_output row missing 'input_modality'")
+
+        ct = row.get("constraint_type")
+        if ct == "JSON_SCHEMA":
+            try:
+                json.loads(row["constraint"])
+            except Exception:
+                errors.append(f"{tid}: constraint is not valid JSON for JSON_SCHEMA")
+
+        elif ct == "REGEX":
+            import re as _re
+            try:
+                _re.compile(row["constraint"])
+            except Exception as e:
+                errors.append(f"{tid}: invalid regex — {e}")
+
+        # File check uses input_modality for structured_output rows
+        input_mod = row.get("input_modality", "text")
+        if input_mod in ("image", "audio") and fn:
+            full_path = os.path.join("data/test", fn)
+            if not os.path.exists(full_path):
+                errors.append(f"{tid}: input file not found → {full_path}")
+        elif input_mod == "text" and fn:
+            warnings.append(f"{tid}: text input_modality but has file_name set")
 
 # Duplicate ID check
 for tid, count in ids_seen.items():
@@ -106,18 +149,18 @@ for r in rows:
     by_mod.setdefault(r["modality"], {"ready": 0, "pending": 0, "error": 0})
     by_mod[r["modality"]][r.get("status", "error")] += 1
 
-print(f"\n{'Modality':<14} {'Ready':>6} {'Pending':>8} {'Total':>7}")
-print("─" * 38)
-for mod in ["image", "audio", "text", "multiturn", "combination"]:
+print(f"\n{'Modality':<18} {'Ready':>6} {'Pending':>8} {'Total':>7}")
+print("─" * 42)
+for mod in ["image", "audio", "text", "multiturn", "combination", "structured_output"]:
     if mod not in by_mod:
         continue
     r = by_mod[mod].get("ready", 0)
     p = by_mod[mod].get("pending", 0)
-    print(f"  {mod:<12} {r:>6} {p:>8} {r+p:>7}")
-print("─" * 38)
+    print(f"  {mod:<16} {r:>6} {p:>8} {r+p:>7}")
+print("─" * 42)
 total = len(rows)
 ready = sum(v.get("ready", 0) for v in by_mod.values())
-print(f"  {'TOTAL':<12} {ready:>6} {total-ready:>8} {total:>7}")
+print(f"  {'TOTAL':<16} {ready:>6} {total-ready:>8} {total:>7}")
 
 if errors:
     print(f"\n✗ Validation FAILED — fix {len(errors)} error(s) before proceeding")
