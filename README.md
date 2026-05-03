@@ -1,5 +1,5 @@
 ---
-license: cc-by-4.0
+license: other
 language:
   - en
 task_categories:
@@ -98,4 +98,68 @@ re-run the scorer.
 
 ## License
 
-CC BY 4.0 — free to use with attribution.
+This release combines **two** license regimes. When in doubt, satisfy **both**
+the [Unsplash License](https://unsplash.com/license) for Unsplash-derived pixels
+and **CC BY 4.0** for everything else.
+
+### CC BY 4.0 (metadata, text tasks, original media, tooling)
+
+The following are licensed under **Creative Commons Attribution 4.0**
+([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)):
+
+- `data/test/metadata.jsonl` (prompts, references, labels, structure).
+- All **text**, **multi-turn**, **combination**, **structured output**, and
+  **tool call** samples that have no separate media file, or only reference
+  strings.
+- **Audio** clips produced from project `samples/` recordings (see
+  `scripts/collect_all_audio.sh`).
+- **Images** generated entirely in-repo without using Unsplash downloads as a
+  base—e.g. synthetic drawings, charts, QR/fallback patterns, blank canvases, and
+  sequential frames **except** where noted below as Unsplash-derived.
+- Scripts and scorer logic in this repository (`scripts/`, `upload.py`), unless
+  another file states otherwise.
+
+Reuse requires **attribution** to this dataset (and to upstream creators where
+the CC BY section applies). Typical citation: name **EdgeMMEval** / dataset
+repo and a link to this Hugging Face dataset or source repository.
+
+### Unsplash License (specific image files and derivatives)
+
+Several files under `data/test/images/` come from
+[Unsplash](https://unsplash.com/) (download URLs are listed in
+`scripts/collect_all_images.py`). Those photographs remain under the
+**[Unsplash License](https://unsplash.com/license)**:
+
+- You may use, modify, and distribute them subject to that license (including
+  **no permission or photographer attribution required** by Unsplash—though
+  crediting photographers is encouraged).
+- You **must not** compile Unsplash content to replicate a similar or competing
+  service to Unsplash, or sell unmodified copies as a product—see Unsplash’s
+  license text for full conditions.
+
+**Direct Unsplash downloads** (same script):  
+`IMG-001.jpg`, `IMG-002.jpg`, `IMG-003.jpg`, `IMG-006.jpg` (when the 4K download
+succeeds), `IMG-010.jpg`, `IMG-011.jpg`, `IMG-012.jpg`, `IMG-013.jpg`,
+`IMG-014.jpg`, `IMG-015.jpg`, `IMG-025.jpg`, `IMG-034.jpg`.
+
+**Obvious derivatives** still governed by Unsplash terms for the underlying
+photo(s)—e.g. crops, rotations, blur, JPEG-crush, brightness/watermark overlays,
+meme bars, collages that include Unsplash tiles, and thumbnails resized from
+those downloads (e.g. `IMG-007.jpg` from `IMG-011.jpg`, `IMG-016`–`IMG-019`,
+`IMG-021`, `IMG-029`–`IMG-031`, `IMG-033`).
+
+If `IMG-006.jpg` was produced by the script’s **fallback** (generated gradient),
+treat it as **CC BY 4.0** like other synthetic images.
+
+### Other image note
+
+`IMG-020` is built from `samples/v2/real-receipt.webp` (author-provided). It is
+released under **CC BY 4.0** with the rest of the curated originals above.
+
+### Summary
+
+| Part | License |
+|------|---------|
+| Metadata JSONL, text tasks, scripts, author audio/receipt | **CC BY 4.0** |
+| Unsplash-sourced and derived images listed above | **[Unsplash License](https://unsplash.com/license)** |
+| Purely synthetic images from `collect_all_images.py` (no Unsplash base) | **CC BY 4.0** |
