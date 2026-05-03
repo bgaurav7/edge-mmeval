@@ -1,0 +1,213 @@
+"""
+Unified image collection script for EdgeMMEval.
+Replaces: download_baseline_images.py, generate_edge_images.py, generate_gap_images.py
+
+Run from EdgeMMEval/ folder:
+    python3 scripts/collect_all_images.py
+
+Produces 28 image files in data/test/images/:
+  IMG-001..015  baseline + edge-case originals
+  IMG-016..028  gap / adversarial cases
+"""
+from PIL import Image, ImageDraw, ImageEnhance, ImageFilter
+import matplotlib
+matplotlib.use('Agg')
+import matplotlib.pyplot as plt
+import urllib.request, os
+
+os.makedirs("data/test/images", exist_ok=True)
+IMG = "data/test/images"
+
+
+def download(url, dest, label):
+    if os.path.exists(dest):
+        print(f"  — EXISTS  {label}")
+        return True
+    try:
+        req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+        with urllib.request.urlopen(req, timeout=15) as r:
+            data = r.read()
+        with open(dest, "wb") as f:
+            f.write(data)
+        print(f"  ✓ {label}  ({len(data)//1024}KB)")
+        return True
+    except Exception as e:
+        print(f"  ✗ {label}: {e}")
+        return False
+
+
+# ── IMG-001..015 baseline + edge-case originals ──────────────────────────
+print("=== Downloading baseline images ===")
+
+unsplash = [
+    # (filename, url, label)
+    ("IMG-001.jpg", "https://images.unsplash.com/photo-1508615070457-7baeba4003ab?w=224&q=80", "low_light_base"),
+    ("IMG-002.jpg", "https://images.unsplash.com/photo-1477959858617-67f85cf4f1df?w=224&q=80", "standard"),
+    ("IMG-003.jpg", "https://images.unsplash.com/photo-1474511320723-9a56873867b5?w=224&q=80", "extreme_crop_base"),
+    ("IMG-010.jpg", "https://images.unsplash.com/photo-1506905925346-21bda4d32df4?w=224&q=80", "loop_stress"),
+    ("IMG-011.jpg", "https://images.unsplash.com/photo-1522069169874-c58ec4b76be5?w=224&q=80", "tench_fish"),
+    ("IMG-012.jpg", "https://images.unsplash.com/photo-1438032005730-c779502df39b?w=224&q=80", "church"),
+    ("IMG-013.jpg", "https://images.unsplash.com/photo-1504280390367-361c6d9f38f4?w=224&q=80", "parachute"),
+    ("IMG-014.jpg", "https://images.unsplash.com/photo-1535131749006-b7f58c99034b?w=224&q=80", "golf_ball"),
+    ("IMG-015.jpg", "https://images.unsplash.com/photo-1558618666-fcd25c85cd64?w=224&q=80", "garbage_truck"),
+    ("IMG-025.jpg", "https://images.unsplash.com/photo-1529156069898-49953e39b3ac?w=224&q=80", "group_people"),
+]
+for fname, url, label in unsplash:
+    download(url, f"{IMG}/{fname}", label)
+
+# ── PIL-generated originals ───────────────────────────────────────────────
+print("\n=== Generating PIL images ===")
+
+# IMG-004: two similar objects (cat vs dog silhouettes)
+img = Image.new("RGB", (224, 224), (200, 220, 200))
+draw = ImageDraw.Draw(img)
+draw.ellipse([15, 60, 100, 145], fill=(180, 140, 100), outline=(100, 80, 60), width=2)
+draw.text((57, 155), "cat", fill=(80, 60, 40), anchor="mm", font_size=12)
+draw.ellipse([120, 60, 205, 145], fill=(160, 120, 80), outline=(100, 80, 60), width=2)
+draw.text((162, 155), "dog", fill=(80, 60, 40), anchor="mm", font_size=12)
+img.save(f"{IMG}/IMG-004.jpg")
+print("  ✓ IMG-004 — two similar objects")
+
+# IMG-005: OCR text HELLO
+img = Image.new("RGB", (224, 224), (255, 255, 255))
+draw = ImageDraw.Draw(img)
+draw.rectangle([20, 80, 204, 144], fill=(30, 100, 200))
+draw.text((112, 112), "HELLO", fill=(255, 255, 255), anchor="mm", font_size=40)
+img.save(f"{IMG}/IMG-005.png")
+print("  ✓ IMG-005 — OCR text (HELLO)")
+
+# IMG-006: 4K stress — attempt download, fallback to generated
+url_4k = "https://images.unsplash.com/photo-1506905925346-21bda4d32df4?w=3840&q=95"
+if not download(url_4k, f"{IMG}/IMG-006.jpg", "4K stress image"):
+    img_4k = Image.new("RGB", (3840, 2160), (80, 120, 180))
+    draw = ImageDraw.Draw(img_4k)
+    draw.ellipse([800, 400, 3040, 1760], fill=(255, 200, 50))
+    img_4k.save(f"{IMG}/IMG-006.jpg", quality=92)
+    print("  ✓ IMG-006 — 4K generated fallback")
+
+# IMG-007: tiny 64×64 thumbnail
+base_src = f"{IMG}/IMG-011.jpg"
+base = Image.open(base_src) if os.path.exists(base_src) \
+       else Image.new("RGB", (224, 224), (200, 200, 200))
+base.resize((64, 64), Image.LANCZOS).save(f"{IMG}/IMG-007.jpg")
+print("  ✓ IMG-007 — tiny 64×64")
+
+# IMG-008: screenshot UI mockup
+img = Image.new("RGB", (224, 224), (245, 245, 245))
+draw = ImageDraw.Draw(img)
+draw.rectangle([0, 0, 224, 28], fill=(40, 40, 40))
+draw.text((112, 14), "Settings", fill=(255, 255, 255), anchor="mm", font_size=13)
+for i, item in enumerate(["Wi-Fi", "Bluetooth", "Display", "Notifications", "Privacy"]):
+    y0 = 36 + i * 34
+    draw.rectangle([8, y0, 216, y0 + 28],
+                   fill=(220, 230, 255) if i == 0 else (255, 255, 255),
+                   outline=(210, 210, 210))
+    draw.text((18, y0 + 14), item, fill=(30, 30, 30), anchor="lm", font_size=12)
+img.save(f"{IMG}/IMG-008.png")
+print("  ✓ IMG-008 — screenshot UI")
+
+# IMG-009: blank white
+Image.new("RGB", (224, 224), (255, 255, 255)).save(f"{IMG}/IMG-009.png")
+print("  ✓ IMG-009 — blank white")
+
+# Post-process downloaded images
+if os.path.exists(f"{IMG}/IMG-001.jpg"):
+    ImageEnhance.Brightness(Image.open(f"{IMG}/IMG-001.jpg")).enhance(0.15) \
+        .save(f"{IMG}/IMG-001.jpg")
+    print("  ✓ IMG-001 — darkened to low-light")
+
+if os.path.exists(f"{IMG}/IMG-002.jpg"):
+    Image.open(f"{IMG}/IMG-002.jpg").rotate(180).save(f"{IMG}/IMG-002.jpg")
+    print("  ✓ IMG-002 — rotated 180°")
+
+if os.path.exists(f"{IMG}/IMG-003.jpg"):
+    base = Image.open(f"{IMG}/IMG-003.jpg")
+    w, h = base.size
+    base.crop((0, 0, w // 4, h // 4)).resize((224, 224), Image.LANCZOS) \
+        .save(f"{IMG}/IMG-003.jpg")
+    print("  ✓ IMG-003 — extreme crop")
+
+# ── IMG-016..028 gap / adversarial images ───────────────────────────────
+print("\n=== Generating gap images (IMG-016..028) ===")
+
+# IMG-016: Motion blur
+if os.path.exists(f"{IMG}/IMG-001.jpg"):
+    Image.open(f"{IMG}/IMG-001.jpg").filter(
+        ImageFilter.GaussianBlur(radius=4)).save(f"{IMG}/IMG-016.jpg")
+    print("  ✓ IMG-016 — motion blur (radius=4)")
+
+# IMG-017: All-black
+Image.new("RGB", (224, 224), (0, 0, 0)).save(f"{IMG}/IMG-017.jpg")
+print("  ✓ IMG-017 — all-black")
+
+# IMG-018: Rotated 180° (from IMG-010 to avoid double-rotating IMG-002)
+if os.path.exists(f"{IMG}/IMG-010.jpg"):
+    Image.open(f"{IMG}/IMG-010.jpg").rotate(180).save(f"{IMG}/IMG-018.jpg")
+    print("  ✓ IMG-018 — rotated 180°")
+
+# IMG-019: Heavy JPEG compression quality=3
+if os.path.exists(f"{IMG}/IMG-010.jpg"):
+    Image.open(f"{IMG}/IMG-010.jpg").save(f"{IMG}/IMG-019.jpg", quality=3)
+    size = os.path.getsize(f"{IMG}/IMG-019.jpg")
+    print(f"  ✓ IMG-019 — heavy JPEG compression quality=3 ({size} bytes)")
+
+# IMG-020: Real receipt from samples/v2
+receipt_src = "samples/v2/real-receipt.webp"
+if os.path.exists(receipt_src):
+    Image.open(receipt_src).convert("RGB").resize((224, 224), Image.LANCZOS) \
+        .save(f"{IMG}/IMG-020.jpg", "JPEG", quality=85)
+    print("  ✓ IMG-020 — real receipt resized to 224×224 JPEG")
+else:
+    print("  ⚠ IMG-020 — missing samples/v2/real-receipt.webp")
+
+# IMG-021: Extreme aspect ratio (wide banner 448×50)
+if os.path.exists(f"{IMG}/IMG-002.jpg"):
+    base = Image.open(f"{IMG}/IMG-002.jpg")
+    w, h = base.size
+    base.crop((0, h // 4, w, 3 * h // 4)).resize((448, 50), Image.LANCZOS) \
+        .save(f"{IMG}/IMG-021.jpg")
+    print("  ✓ IMG-021 — extreme aspect ratio 448×50")
+
+# IMG-022: Bar chart — Thu=61 is highest
+fig, ax = plt.subplots(figsize=(3, 2.5), dpi=80)
+ax.bar(['Mon', 'Tue', 'Wed', 'Thu', 'Fri'], [23, 45, 38, 61, 42],
+       color=['#5B8CDB', '#E07B54', '#5BC48C', '#C45BD4', '#DBB45B'])
+ax.set_title('Daily Requests', fontsize=10)
+ax.set_ylabel('Count', fontsize=8)
+ax.tick_params(labelsize=7)
+plt.tight_layout()
+plt.savefig(f"{IMG}/IMG-022.png", dpi=80)
+plt.close()
+print("  ✓ IMG-022 — bar chart (Thu=61 highest)")
+
+# IMG-023: Hindi text नमस्ते
+img = Image.new("RGB", (224, 224), (255, 255, 255))
+draw = ImageDraw.Draw(img)
+draw.rectangle([20, 80, 204, 144], fill=(30, 80, 180))
+draw.text((112, 112), "नमस्ते", fill=(255, 255, 255), anchor="mm", font_size=36)
+img.save(f"{IMG}/IMG-023.png")
+print("  ✓ IMG-023 — Hindi text नमस्ते")
+
+# IMG-024: Transparent RGBA PNG
+img = Image.new("RGBA", (224, 224), (0, 0, 0, 0))
+ImageDraw.Draw(img).ellipse([40, 40, 184, 184], fill=(255, 80, 80, 200))
+img.save(f"{IMG}/IMG-024.png")
+print("  ✓ IMG-024 — transparent RGBA PNG")
+
+# IMG-025: Multiple faces — already handled by Unsplash download above
+
+# IMG-026, IMG-027, IMG-028: Sequential frames (circle moves left→center→right)
+for i, x_offset in enumerate([30, 80, 130], start=1):
+    frame = Image.new("RGB", (224, 224), (240, 240, 240))
+    draw = ImageDraw.Draw(frame)
+    draw.ellipse([x_offset, 72, x_offset + 80, 152], fill=(255, 80, 80))
+    draw.text((112, 200), f"Frame {i}", fill=(100, 100, 100),
+              anchor="mm", font_size=13)
+    frame.save(f"{IMG}/IMG-{25+i:03d}.jpg")
+    print(f"  ✓ IMG-{25+i:03d} — sequential frame {i}")
+
+# ── Final count ───────────────────────────────────────────────────────────
+files = sorted(f for f in os.listdir(IMG) if f.startswith("IMG-"))
+print(f"\nTotal image files: {len(files)} (expected 28)")
+for fname in files:
+    print(f"  {fname}")

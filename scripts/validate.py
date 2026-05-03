@@ -47,7 +47,7 @@ for i, row in enumerate(rows):
         warnings.append(f"{tid}: only {len(rv)} reference_variant — add at least 2")
 
     # Prompt check — skip for multiturn/combination (they use turns instead)
-    if tid != "TXT-08" and mod not in ("multiturn", "combination") \
+    if tid not in ("TXT-08", "TXT-008") and mod not in ("multiturn", "combination") \
             and not row.get("prompt", "").strip():
         warnings.append(f"{tid}: empty prompt (only TXT-08 is allowed to have empty prompt)")
 

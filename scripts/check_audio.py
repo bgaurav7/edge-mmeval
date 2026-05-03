@@ -2,8 +2,12 @@ import os, sys, soundfile as sf
 
 audio_dir = "data/test/audio"
 
-# AUD-08 is intentionally saved at 48kHz — all others must be 16kHz mono
-INTENTIONAL_48K = {"AUD-08.wav"}
+# AUD-008 is intentionally saved at 48kHz — all others must be 16kHz mono
+INTENTIONAL_48K = {"AUD-008.wav"}
+
+# Edge-case files with deliberate format deviations (formerly GAP-AUD-02 / GAP-AUD-09)
+INTENTIONAL_8K     = {"AUD-025.wav"}   # phone-quality test (8kHz)
+INTENTIONAL_STEREO = {"AUD-031.wav"}   # stereo 2-channel test
 
 files = sorted(f for f in os.listdir(audio_dir) if f.endswith(".wav"))
 
@@ -19,9 +23,14 @@ for fname in files:
     info = sf.info(path)
     size = os.path.getsize(path) // 1024
 
-    expected_sr = 48000 if fname in INTENTIONAL_48K else 16000
+    if fname in INTENTIONAL_48K:
+        expected_sr = 48000
+    elif fname in INTENTIONAL_8K:
+        expected_sr = 8000
+    else:
+        expected_sr = 16000
     sr_ok  = info.samplerate == expected_sr
-    ch_ok  = info.channels == 1
+    ch_ok  = info.channels == 1 or fname in INTENTIONAL_STEREO
     dur_ok = info.duration > 0
 
     if not sr_ok:
@@ -30,11 +39,18 @@ for fname in files:
         errors.append(f"{fname}: {info.channels} channels — expected mono (1)")
     if not dur_ok:
         errors.append(f"{fname}: zero duration")
-    if info.duration < 0.2 and fname not in ("AUD-05.wav", "AUD-06.wav"):
+    if info.duration < 0.2 and fname not in ("AUD-005.wav", "AUD-006.wav"):
         warnings.append(f"{fname}: very short ({info.duration:.2f}s) — is this intentional?")
 
     icon = "✓" if (sr_ok and ch_ok and dur_ok) else "✗"
-    note = "← 48kHz intentional" if fname in INTENTIONAL_48K else ""
+    if fname in INTENTIONAL_48K:
+        note = "← 48kHz intentional"
+    elif fname in INTENTIONAL_8K:
+        note = "← 8kHz intentional (phone quality test)"
+    elif fname in INTENTIONAL_STEREO:
+        note = "← stereo intentional (2-channel test)"
+    else:
+        note = ""
     print(f"  {icon} {fname:<22} {info.samplerate:>6} {info.duration:>5.1f}s "
           f"{info.channels:>3} {size:>5}KB  {note}")
 
