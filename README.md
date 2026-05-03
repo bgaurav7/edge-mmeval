@@ -98,68 +98,53 @@ re-run the scorer.
 
 ## License
 
-This release combines **two** license regimes. When in doubt, satisfy **both**
-the [Unsplash License](https://unsplash.com/license) for Unsplash-derived pixels
-and **CC BY 4.0** for everything else.
+The majority of this dataset is **CC BY 4.0**. A small subset of image files
+comes from [Unsplash](https://unsplash.com/) and is governed by the
+**[Unsplash License](https://unsplash.com/license)** instead.
 
-### CC BY 4.0 (metadata, text tasks, original media, tooling)
+### CC BY 4.0 (metadata, text tasks, original media, tooling, and most images)
 
 The following are licensed under **Creative Commons Attribution 4.0**
 ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)):
 
 - `data/test/metadata.jsonl` (prompts, references, labels, structure).
 - All **text**, **multi-turn**, **combination**, **structured output**, and
-  **tool call** samples that have no separate media file, or only reference
-  strings.
+  **tool call** samples.
 - **Audio** clips produced from project `samples/` recordings (see
   `scripts/collect_all_audio.sh`).
-- **Images** generated entirely in-repo without using Unsplash downloads as a
-  base—e.g. synthetic drawings, charts, QR/fallback patterns, blank canvases, and
-  sequential frames **except** where noted below as Unsplash-derived.
-- Scripts and scorer logic in this repository (`scripts/`, `upload.py`), unless
-  another file states otherwise.
+- **Images** generated in-repo by `scripts/collect_all_images.py` using PIL—
+  synthetic shapes, UI mockups, charts, QR patterns, blank canvases, sequential
+  frames, and all derived images (blur, crop, rotation, collage, meme, watermark,
+  overexposed) whose source is a PIL-generated file rather than an Unsplash photo.
+  This covers `IMG-001`–`IMG-005`, `IMG-007`–`IMG-009`, `IMG-015`–`IMG-017`,
+  `IMG-021`–`IMG-024`, `IMG-026`–`IMG-033`.
+- `IMG-020` (built from `samples/v2/real-receipt.webp`, author-provided).
+- Scripts and scorer logic (`scripts/`, `upload.py`).
 
-Reuse requires **attribution** to this dataset (and to upstream creators where
-the CC BY section applies). Typical citation: name **EdgeMMEval** / dataset
-repo and a link to this Hugging Face dataset or source repository.
+Reuse requires **attribution** to **EdgeMMEval** and a link to this dataset or
+source repository.
 
-### Unsplash License (specific image files and derivatives)
+### Unsplash License (specific image files)
 
-Several files under `data/test/images/` come from
-[Unsplash](https://unsplash.com/) (download URLs are listed in
-`scripts/collect_all_images.py`). Those photographs remain under the
-**[Unsplash License](https://unsplash.com/license)**:
+The following files under `data/test/images/` are photographs downloaded from
+[Unsplash](https://unsplash.com/) (URLs in `scripts/collect_all_images.py`)
+and remain under the **[Unsplash License](https://unsplash.com/license)**:
 
-- You may use, modify, and distribute them subject to that license (including
-  **no permission or photographer attribution required** by Unsplash—though
-  crediting photographers is encouraged).
-- You **must not** compile Unsplash content to replicate a similar or competing
-  service to Unsplash, or sell unmodified copies as a product—see Unsplash’s
-  license text for full conditions.
+**Direct downloads:** `IMG-006.jpg` (4K mountain; if the download failed and
+the script used its generated fallback, that copy is CC BY 4.0 instead),
+`IMG-010.jpg`, `IMG-011.jpg`, `IMG-012.jpg`, `IMG-013.jpg`, `IMG-014.jpg`,
+`IMG-025.jpg`, `IMG-034.jpg`.
 
-**Direct Unsplash downloads** (same script):  
-`IMG-001.jpg`, `IMG-002.jpg`, `IMG-003.jpg`, `IMG-006.jpg` (when the 4K download
-succeeds), `IMG-010.jpg`, `IMG-011.jpg`, `IMG-012.jpg`, `IMG-013.jpg`,
-`IMG-014.jpg`, `IMG-015.jpg`, `IMG-025.jpg`, `IMG-034.jpg`.
+**Derivatives of those photos:** `IMG-018.jpg` (180° rotation of `IMG-010`),
+`IMG-019.jpg` (JPEG-compressed from `IMG-010`).
 
-**Obvious derivatives** still governed by Unsplash terms for the underlying
-photo(s)—e.g. crops, rotations, blur, JPEG-crush, brightness/watermark overlays,
-meme bars, collages that include Unsplash tiles, and thumbnails resized from
-those downloads (e.g. `IMG-007.jpg` from `IMG-011.jpg`, `IMG-016`–`IMG-019`,
-`IMG-021`, `IMG-029`–`IMG-031`, `IMG-033`).
-
-If `IMG-006.jpg` was produced by the script’s **fallback** (generated gradient),
-treat it as **CC BY 4.0** like other synthetic images.
-
-### Other image note
-
-`IMG-020` is built from `samples/v2/real-receipt.webp` (author-provided). It is
-released under **CC BY 4.0** with the rest of the curated originals above.
+The Unsplash License permits free use and modification; you may not sell
+unmodified copies or build a competing image-service from the content—see the
+[full license text](https://unsplash.com/license) for details.
 
 ### Summary
 
 | Part | License |
 |------|---------|
-| Metadata JSONL, text tasks, scripts, author audio/receipt | **CC BY 4.0** |
-| Unsplash-sourced and derived images listed above | **[Unsplash License](https://unsplash.com/license)** |
-| Purely synthetic images from `collect_all_images.py` (no Unsplash base) | **CC BY 4.0** |
+| Metadata, text tasks, scripts, audio, PIL-generated images, receipt | **CC BY 4.0** |
+| Unsplash photos and two derivatives listed above | **[Unsplash License](https://unsplash.com/license)** |
