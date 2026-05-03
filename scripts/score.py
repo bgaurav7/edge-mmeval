@@ -1,4 +1,4 @@
-import json, os, sys
+import json
 from pathlib import Path
 from nltk.translate.bleu_score import sentence_bleu, SmoothingFunction
 from rouge_score import rouge_scorer
@@ -66,9 +66,10 @@ def _json_semantic_match(hyp_str, refs):
 
 def score_structured(hyp, row):
     """Format validity + content correctness for structured output cases."""
-    ct         = row.get("constraint_type", "")
-    constraint = row.get("constraint", "")
-    refs       = row.get("reference_variants", [row.get("reference", "")])
+    ct           = row.get("constraint_type", "")
+    constraint   = row.get("constraint", "")
+    refs         = row.get("reference_variants", [row.get("reference", "")])
+    scoring_mode = row.get("scoring_mode", "")
 
     format_ok = False
     if ct == "JSON_SCHEMA":
@@ -85,7 +86,7 @@ def score_structured(hyp, row):
             _json_semantic_match(hyp, refs) or
             _json_schema_is_range_constrained(constraint)
         ):
-            return True, 1.0
+            return True, 1.0, True
 
     elif ct == "REGEX":
         import re
@@ -93,6 +94,11 @@ def score_structured(hyp, row):
             format_ok = bool(re.fullmatch(constraint, hyp.strip()))
         except Exception:
             format_ok = False
+        # Graceful refusal: REGEX won't match — model should say "no X found".
+        if not format_ok and scoring_mode == "graceful_refusal":
+            keyword_hit = any(r.lower() in hyp.lower() for r in refs if r.strip())
+            content = 1.0 if keyword_hit else bleu1(hyp, refs)
+            return False, round(content, 3), keyword_hit
 
     elif ct == "GRAMMAR":
         # Grammar needs LiteRT-LM runtime to validate properly.
@@ -100,7 +106,8 @@ def score_structured(hyp, row):
         format_ok = bool(hyp.strip()) and "error" not in hyp.lower()
 
     content = bleu1(hyp, refs)
-    return format_ok, round(content, 3)
+    passed  = format_ok and content >= 0.3
+    return format_ok, round(content, 3), passed
 
 def score_tool_call(output_str, row):
     """Score a tool_call row: check correct tool name + required args (or correct text refusal)."""
@@ -206,7 +213,7 @@ DEMO_RESULTS = {
 
 # ── Load ──────────────────────────────────────────────────────────────────
 with open(METADATA_PATH, encoding="utf-8") as f:
-    rows = [json.loads(l) for l in f if l.strip()]
+    rows = [json.loads(line) for line in f if line.strip()]
 
 rows = [r for r in rows if r.get("status") == "ready"]
 
@@ -250,8 +257,7 @@ for row in rows:
         continue
 
     if row.get("modality") == "structured_output" or row.get("constraint_type"):
-        format_ok, content = score_structured(hyp, row)
-        passed = format_ok and content >= 0.3
+        format_ok, content, passed = score_structured(hyp, row)
         scored.append({
             "test_id":         tid,
             "modality":        row["modality"],
@@ -338,7 +344,7 @@ if skipped:
 # ── Structured output breakdown ────────────────────────────────────────────────
 sto_rows = [r for r in scored if r.get("constraint_type")]
 if sto_rows:
-    print(f"\nSTRUCTURED OUTPUT BREAKDOWN")
+    print("\nSTRUCTURED OUTPUT BREAKDOWN")
     print("─" * 58)
     by_ct = {}
     for r in sto_rows:
