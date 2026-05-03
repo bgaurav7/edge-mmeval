@@ -5,9 +5,10 @@ Replaces: download_baseline_images.py, generate_edge_images.py, generate_gap_ima
 Run from EdgeMMEval/ folder:
     python3 scripts/collect_all_images.py
 
-Produces 28 image files in data/test/images/:
+Produces 34 image files in data/test/images/:
   IMG-001..015  baseline + edge-case originals
   IMG-016..028  gap / adversarial cases
+  IMG-029..034  remaining gap cases (overexposed, watermark, collage, QR, meme, nighttime)
 """
 from PIL import Image, ImageDraw, ImageEnhance, ImageFilter
 import matplotlib
@@ -206,8 +207,87 @@ for i, x_offset in enumerate([30, 80, 130], start=1):
     frame.save(f"{IMG}/IMG-{25+i:03d}.jpg")
     print(f"  ✓ IMG-{25+i:03d} — sequential frame {i}")
 
+# ── IMG-029..034 remaining gap images ────────────────────────────────────
+print("\n=== Generating remaining gap images (IMG-029..034) ===")
+
+# IMG-029: Overexposed / washed-out (brightness 2.5×)
+if os.path.exists(f"{IMG}/IMG-001.jpg"):
+    ImageEnhance.Brightness(Image.open(f"{IMG}/IMG-001.jpg")).enhance(2.5) \
+        .save(f"{IMG}/IMG-029.jpg")
+    print("  ✓ IMG-029 — overexposed brightness 2.5x")
+
+# IMG-030: Watermark overlay (semi-transparent SAMPLE text)
+if os.path.exists(f"{IMG}/IMG-001.jpg"):
+    img = Image.open(f"{IMG}/IMG-001.jpg").convert("RGBA")
+    watermark = Image.new("RGBA", img.size, (0, 0, 0, 0))
+    wd = ImageDraw.Draw(watermark)
+    wd.text((25, 95), "SAMPLE", fill=(255, 255, 255, 80), font_size=28)
+    img.alpha_composite(watermark)
+    img.convert("RGB").save(f"{IMG}/IMG-030.jpg")
+    print("  ✓ IMG-030 — watermark overlay (30% opacity)")
+
+# IMG-031: 2×2 collage grid (circle / HELLO / blank / black)
+grid = Image.new("RGB", (448, 448), (210, 210, 210))
+grid_sources = [
+    (f"{IMG}/IMG-001.jpg", (0, 0)),      # top-left:     red circle
+    (f"{IMG}/IMG-005.png", (224, 0)),    # top-right:    HELLO text
+    (f"{IMG}/IMG-009.png", (0, 224)),    # bottom-left:  blank white
+    (f"{IMG}/IMG-017.jpg", (224, 224)),  # bottom-right: all black
+]
+for src_path, pos in grid_sources:
+    if os.path.exists(src_path):
+        tile = Image.open(src_path).convert("RGB").resize((224, 224), Image.LANCZOS)
+        grid.paste(tile, pos)
+grid.save(f"{IMG}/IMG-031.jpg")
+print("  ✓ IMG-031 — 2×2 collage grid (circle/HELLO/blank/black)")
+
+# IMG-032: QR code encoding "hello"
+try:
+    import qrcode
+    qr = qrcode.QRCode(version=1, box_size=8, border=2)
+    qr.add_data("hello")
+    qr.make(fit=True)
+    qr_img = qr.make_image(fill_color="black", back_color="white")
+    qr_img.save(f"{IMG}/IMG-032.png")
+    print("  ✓ IMG-032 — QR code (encodes 'hello')")
+except ImportError:
+    img = Image.new("RGB", (200, 200), (255, 255, 255))
+    draw = ImageDraw.Draw(img)
+    for x in range(0, 200, 20):
+        for y in range(0, 200, 20):
+            if (x // 20 + y // 20) % 2 == 0:
+                draw.rectangle([x, y, x + 18, y + 18], fill=(0, 0, 0))
+    img.save(f"{IMG}/IMG-032.png")
+    print("  ⚠ IMG-032 — QR fallback pattern (pip install qrcode for real QR)")
+
+# IMG-033: Meme with caption bar
+if os.path.exists(f"{IMG}/IMG-001.jpg"):
+    meme = Image.open(f"{IMG}/IMG-001.jpg").copy()
+    md = ImageDraw.Draw(meme)
+    md.rectangle([0, 185, 224, 224], fill=(0, 0, 0))
+    md.text((112, 204), "When the circle is too red", fill=(255, 255, 255),
+            anchor="mm", font_size=11)
+    meme.save(f"{IMG}/IMG-033.jpg")
+    print("  ✓ IMG-033 — meme with text caption")
+
+# IMG-034: Nighttime city (Unsplash download, fallback to generated)
+if not download(
+    "https://images.unsplash.com/photo-1477959858617-67f85cf4f1df?w=224&q=80",
+    f"{IMG}/IMG-034.jpg",
+    "nighttime city",
+):
+    img = Image.new("RGB", (224, 224), (15, 15, 30))
+    draw = ImageDraw.Draw(img)
+    for x, y, c in [(60, 120, (255, 200, 50)), (100, 80, (200, 150, 255)),
+                    (150, 110, (255, 180, 80)), (80, 150, (150, 255, 200)),
+                    (170, 90, (255, 100, 100))]:
+        for r in range(8, 0, -2):
+            draw.ellipse([x - r, y - r, x + r, y + r], fill=c)
+    img.save(f"{IMG}/IMG-034.jpg")
+    print("  ✓ IMG-034 — nighttime fallback (coloured light dots on dark)")
+
 # ── Final count ───────────────────────────────────────────────────────────
 files = sorted(f for f in os.listdir(IMG) if f.startswith("IMG-"))
-print(f"\nTotal image files: {len(files)} (expected 28)")
+print(f"\nTotal image files: {len(files)} (expected 34)")
 for fname in files:
     print(f"  {fname}")
