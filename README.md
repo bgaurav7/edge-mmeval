@@ -49,7 +49,7 @@ pressure across image, audio, and text modalities.
 ```python
 from datasets import load_dataset
 
-ds = load_dataset("YOUR-USERNAME/EdgeMMEval", split="test")
+ds = load_dataset("CortexSwarm/EdgeMMEval", split="test")
 print(ds[0])
 ```
 
@@ -57,7 +57,7 @@ print(ds[0])
 
 Each sample includes a `reference` field and `reference_variants` list
 for BLEU-1 / ROUGE-L scoring. See the companion scorer at
-github.com/YOUR-ORG/EdgeMMEval.
+github.com/CortexSwarm/EdgeMMEval.
 
 ## License
 
