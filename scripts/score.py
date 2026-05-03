@@ -140,14 +140,15 @@ for row in rows:
         skipped.append(tid)
         continue
 
-    if row.get("modality") == "structured_output":
+    if row.get("modality") == "structured_output" or row.get("constraint_type"):
         format_ok, content = score_structured(hyp, row)
         passed = format_ok and content >= 0.3
         scored.append({
             "test_id":         tid,
-            "modality":        "structured_output",
+            "modality":        row["modality"],
             "constraint_type": row.get("constraint_type", ""),
-            "input_modality":  row.get("input_modality", "text"),
+            "input_modality":  row.get("input_modality",
+                                       (row.get("modalities_used") or ["text"])[0]),
             "concern":         row.get("concern", ""),
             "hypothesis":      hyp,
             "reference":       row.get("reference", ""),
@@ -222,7 +223,7 @@ if skipped:
     print(f"\n  ⚠ Skipped {len(skipped)} rows (no result found): {', '.join(skipped[:5])}")
 
 # ── Structured output breakdown ────────────────────────────────────────────────
-sto_rows = [r for r in scored if r["modality"] == "structured_output"]
+sto_rows = [r for r in scored if r.get("constraint_type")]
 if sto_rows:
     print(f"\nSTRUCTURED OUTPUT BREAKDOWN")
     print("─" * 58)

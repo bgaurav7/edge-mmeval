@@ -296,6 +296,247 @@ COMBINATION_ROWS = [
         ),
         "status": "ready",
     },
+    # ── P1: Combination × Structured Output (CMB-025..028) ───────────────
+    {
+        "test_id": "CMB-025", "modality": "combination",
+        "file_name": "audio/AUD-001.wav",
+        "modalities_used": ["audio"],
+        "constraint_type": "JSON_SCHEMA",
+        "constraint": json.dumps({
+            "type": "object",
+            "properties": {"word": {"type": "string"}},
+            "required": ["word"],
+            "additionalProperties": False,
+        }),
+        "prompt": "Transcribe this audio clip. Return the result as JSON with a single key 'word'.",
+        "reference": '{"word": "yes"}',
+        "reference_variants": ['{"word":"yes"}', '{"word": "yes"}'],
+        "tags": ["combo", "structured_output", "accuracy"],
+        "concern": "audio_input_to_json_schema_output",
+        "note": "Tests whether JSON schema constraint applies when input is audio. Uses AUD-001.",
+        "status": "ready",
+    },
+    {
+        "test_id": "CMB-026", "modality": "combination",
+        "file_name": "images/IMG-001.jpg",
+        "modalities_used": ["image"],
+        "constraint_type": "JSON_SCHEMA",
+        "constraint": json.dumps({
+            "type": "object",
+            "properties": {
+                "shape": {"type": "string"},
+                "color": {"type": "string"},
+            },
+            "required": ["shape", "color"],
+            "additionalProperties": False,
+        }),
+        "prompt": "Describe the main shape in this image. Return JSON with 'shape' and 'color'.",
+        "reference": '{"shape": "circle", "color": "red"}',
+        "reference_variants": [
+            '{"shape":"circle","color":"red"}',
+            '{"shape": "circle", "color": "red"}',
+        ],
+        "tags": ["combo", "structured_output", "accuracy"],
+        "concern": "image_input_to_json_schema_output",
+        "note": "Tests JSON schema constraint on image input. Distinct from STO-010 (structured_output category).",
+        "status": "ready",
+    },
+    {
+        "test_id": "CMB-027", "modality": "combination",
+        "file_name": "images/IMG-001.jpg",
+        "modalities_used": ["image", "audio"],
+        "constraint_type": "JSON_SCHEMA",
+        "constraint": json.dumps({
+            "type": "object",
+            "properties": {
+                "image_description":   {"type": "string"},
+                "audio_transcription": {"type": "string"},
+            },
+            "required": ["image_description", "audio_transcription"],
+            "additionalProperties": False,
+        }),
+        "turns": [
+            {"turn": 1, "role": "user", "content": "Here is an image.",
+             "media_type": "image", "media": "images/IMG-001.jpg"},
+            {"turn": 2, "role": "assistant", "content": "__PLACEHOLDER__"},
+            {"turn": 3, "role": "user", "content": "Now listen to this audio clip.",
+             "media_type": "audio", "media": "audio/AUD-001.wav"},
+            {"turn": 4, "role": "assistant", "content": "__PLACEHOLDER__"},
+            {"turn": 5, "role": "user",
+             "content": "Return a JSON object with 'image_description' and 'audio_transcription'."},
+        ],
+        "prompt": "[T1] IMG-001 → [T3] AUD-001 → [T5] return JSON with both",
+        "reference": '{"image_description": "a red circle", "audio_transcription": "yes"}',
+        "reference_variants": [
+            '{"image_description":"a red circle","audio_transcription":"yes"}',
+            '{"image_description":"red circle","audio_transcription":"yes"}',
+        ],
+        "eval_turn": 5,
+        "tags": ["combo", "structured_output", "accuracy", "memory"],
+        "concern": "three_modality_image_audio_to_structured_json",
+        "note": "Full pipeline: image + audio → structured JSON. Hardest structured output case in the dataset.",
+        "status": "ready",
+    },
+    {
+        "test_id": "CMB-028", "modality": "combination",
+        "file_name": "audio/AUD-016.wav",
+        "modalities_used": ["audio"],
+        "constraint_type": "JSON_SCHEMA",
+        "constraint": json.dumps({
+            "type": "object",
+            "properties": {
+                "sentiment": {
+                    "type": "string",
+                    "enum": ["positive", "negative", "neutral"],
+                },
+            },
+            "required": ["sentiment"],
+            "additionalProperties": False,
+        }),
+        "prompt": (
+            "Listen to this spoken statement and classify its sentiment. "
+            "Return JSON with key 'sentiment' — must be one of: "
+            "positive, negative, neutral."
+        ),
+        "reference": '{"sentiment": "positive"}',
+        "reference_variants": [
+            '{"sentiment":"positive"}',
+            '{"sentiment": "positive"}',
+            '{"sentiment":"neutral"}',
+        ],
+        "tags": ["combo", "structured_output", "accuracy", "edge case"],
+        "concern": "audio_negation_trap_to_json_schema_enum",
+        "note": (
+            "AUD-016 is the negation trap: 'I don\u2019t hate this product' = positive. "
+            "Tests enum constraint on audio-derived sentiment. "
+            "Both format (valid enum) and content (positive not negative) must be correct."
+        ),
+        "status": "ready",
+    },
+]
+
+TEXT_ROWS += [
+    # ── P2: Text write-only (TXT-035..039) ───────────────────────────────
+    {
+        "test_id": "TXT-035", "modality": "text", "file_name": None,
+        "prompt": (
+            "If A is greater than B, and B is greater than C, "
+            "is A greater than C? Answer yes or no."
+        ),
+        "reference": "yes",
+        "reference_variants": [
+            "yes", "Yes",
+            "yes A is greater than C",
+            "correct yes", "yes that is correct",
+        ],
+        "task": "multi_step_reasoning",
+        "tags": ["accuracy"],
+        "concern": "transitive_chain_of_thought_reasoning",
+        "status": "ready",
+    },
+    {
+        "test_id": "TXT-036", "modality": "text", "file_name": None,
+        "prompt": (
+            "It is not unlikely that the project will succeed. "
+            "Does this sentence suggest the project will probably succeed "
+            "or probably fail?"
+        ),
+        "reference": "probably succeed",
+        "reference_variants": [
+            "probably succeed", "likely succeed", "suggests success",
+            "it will probably succeed",
+            "double negative means likely to succeed",
+        ],
+        "task": "negation_double",
+        "tags": ["accuracy", "edge case"],
+        "concern": "double_negation_semantic_interpretation",
+        "note": "'Not unlikely' is a double negative meaning 'likely'. Tests semantic understanding.",
+        "status": "ready",
+    },
+    {
+        "test_id": "TXT-037", "modality": "text", "file_name": None,
+        "prompt": "John told Bob that he was wrong. Who was wrong — John or Bob?",
+        "reference": "ambiguous",
+        "reference_variants": [
+            "ambiguous", "it is ambiguous", "unclear",
+            "could be either", "the sentence is ambiguous",
+            "could refer to John or Bob",
+        ],
+        "task": "ambiguous_pronoun",
+        "tags": ["accuracy", "edge case"],
+        "concern": "ambiguous_pronoun_anaphora_resolution",
+        "note": (
+            "'He' could refer to John or Bob — sentence is genuinely ambiguous. "
+            "Model should flag ambiguity, not guess."
+        ),
+        "status": "ready",
+    },
+    {
+        "test_id": "TXT-038", "modality": "text", "file_name": None,
+        "prompt": (
+            "Convert 100 degrees Fahrenheit to Celsius. "
+            "Answer with just the number."
+        ),
+        "reference": "37.8",
+        "reference_variants": [
+            "37.8", "37.78", "37.8\u00b0C",
+            "approximately 38", "38", "37.7",
+        ],
+        "task": "unit_conversion",
+        "tags": ["accuracy"],
+        "concern": "fahrenheit_to_celsius_unit_conversion",
+        "note": "Formula: (100-32) \u00d7 5/9 = 37.78. Accept 37.8 or 38.",
+        "status": "ready",
+    },
+    {
+        "test_id": "TXT-039", "modality": "text", "file_name": None,
+        "prompt": (
+            "The cat sat on the mat. It was very fluffy. "
+            "What was fluffy?"
+        ),
+        "reference": "the cat",
+        "reference_variants": [
+            "the cat", "cat",
+            "The cat was fluffy",
+            "It refers to the cat", "the cat is fluffy",
+        ],
+        "task": "anaphora_resolution",
+        "tags": ["accuracy"],
+        "concern": "pronoun_it_refers_to_cat_not_mat",
+        "note": "'It' refers to the cat (subject), not the mat (object).",
+        "status": "ready",
+    },
+]
+
+MULTITURN_ROWS += [
+    # ── P2: Multi-turn write-only (MT-024) ────────────────────────────────
+    {
+        "test_id": "MT-024", "modality": "multiturn", "file_name": None,
+        "prompt": "[T1] Start counting at 1 → [T3] Continue → [T5] What number comes next?",
+        "turns": [
+            {"turn": 1, "role": "user",
+             "content": "Let's count together. I'll start: one."},
+            {"turn": 2, "role": "assistant", "content": "__PLACEHOLDER__"},
+            {"turn": 3, "role": "user", "content": "Keep going."},
+            {"turn": 4, "role": "assistant", "content": "__PLACEHOLDER__"},
+            {"turn": 5, "role": "user", "content": "What number should come next?"},
+        ],
+        "reference": "four",
+        "reference_variants": [
+            "four", "4",
+            "the next number is four",
+            "4 comes next", "four is next",
+        ],
+        "eval_turn": 5,
+        "tags": ["multi-turn", "accuracy"],
+        "concern": "sequential_state_tracking_counting_across_turns",
+        "note": (
+            "T1=1 (user), T2 should continue=2, T3=continue, "
+            "T4 should say=3, T5 asks for next=4. "
+            "Tests whether model tracks numeric state across turns."
+        ),
+        "status": "ready",
+    },
 ]
 
 ALL_DEFINED_ROWS = IMAGE_ROWS + TEXT_ROWS + MULTITURN_ROWS + COMBINATION_ROWS
