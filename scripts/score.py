@@ -57,6 +57,55 @@ def score_structured(hyp, row):
     content = bleu1(hyp, refs)
     return format_ok, round(content, 3)
 
+def score_tool_call(output_str, row):
+    """Score a tool_call row: check correct tool name + required args (or correct text refusal)."""
+    expected_tool = row.get("reference_tool")
+    expected_args = row.get("reference_args") or {}
+    refs          = row.get("reference_variants", [row.get("reference", "")])
+
+    # No tool call expected — score as a text response
+    if expected_tool is None:
+        content = bleu1(output_str, refs)
+        try:
+            has_tc = bool(json.loads(output_str).get("tool_calls"))
+        except Exception:
+            has_tc = "tool_calls" in output_str
+        format_ok = not has_tc
+        passed    = format_ok and (
+            content >= 0.3 or
+            any(r.lower() in output_str.lower() for r in refs if r)
+        )
+        return format_ok, round(content, 3), passed
+
+    # Tool call expected — parse output_str as JSON
+    try:
+        tcs = json.loads(output_str).get("tool_calls", [])
+    except Exception:
+        return False, 0.0, False
+    if not tcs:
+        return False, 0.0, False
+
+    fn_obj = tcs[0].get("function", tcs[0])
+    name   = fn_obj.get("name", "")
+    try:
+        args_raw = fn_obj.get("arguments", {})
+        args = json.loads(args_raw) if isinstance(args_raw, str) else args_raw
+    except Exception:
+        args = {}
+
+    name_ok = (name == expected_tool)
+    arg_ok  = all(
+        k in args and (
+            args[k].lower() == v.lower()
+            if isinstance(v, str) and isinstance(args.get(k), str)
+            else args[k] == v
+        )
+        for k, v in expected_args.items()
+    )
+    format_ok = name_ok and arg_ok
+    return format_ok, 1.0 if format_ok else 0.0, format_ok
+
+
 # ── Demo results (used when results.json not found) ───────────────────────
 DEMO_RESULTS = {
     # Images
@@ -140,6 +189,21 @@ for row in rows:
         skipped.append(tid)
         continue
 
+    if row.get("modality") == "tool_call":
+        format_ok, content, passed = score_tool_call(hyp, row)
+        scored.append({
+            "test_id":        tid,
+            "modality":       "tool_call",
+            "concern":        row.get("concern", ""),
+            "reference_tool": row.get("reference_tool"),
+            "hypothesis":     hyp,
+            "metric":         "tool_name+args",
+            "format_valid":   format_ok,
+            "score":          content,
+            "passed":         passed,
+        })
+        continue
+
     if row.get("modality") == "structured_output" or row.get("constraint_type"):
         format_ok, content = score_structured(hyp, row)
         passed = format_ok and content >= 0.3
@@ -200,7 +264,7 @@ print("─" * 58)
 all_scores   = []
 total_passed = 0
 
-for mod in ["image", "audio", "text", "multiturn", "combination", "structured_output"]:
+for mod in ["image", "audio", "text", "multiturn", "combination", "structured_output", "tool_call"]:
     if mod not in by_mod:
         continue
     mod_scores = [r["score"] for r in by_mod[mod]]

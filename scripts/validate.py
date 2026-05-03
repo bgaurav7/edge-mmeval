@@ -13,6 +13,7 @@ VALID_MODALITIES = {
     "image", "audio", "text",
     "multiturn", "combination",
     "structured_output",          # constraint-driven format cases
+    "tool_call",                  # function-calling cases
 }
 VALID_STATUSES   = {"ready", "pending"}
 
@@ -31,8 +32,8 @@ for i, row in enumerate(rows):
     for field in REQUIRED_FIELDS:
         if field == "prompt" and mod in ("multiturn", "combination"):
             continue
-        if field == "file_name" and mod == "structured_output":
-            continue   # file_name is optional for text-input STO rows
+        if field == "file_name" and mod in ("structured_output", "tool_call"):
+            continue   # file_name is optional (None) for these rows
         if field not in row:
             errors.append(f"{tid}: missing required field '{field}'")
 
@@ -54,7 +55,7 @@ for i, row in enumerate(rows):
         warnings.append(f"{tid}: only {len(rv)} reference_variant — add at least 2")
 
     # Prompt check — skip for multiturn/combination (they use turns instead)
-    if tid not in ("TXT-08", "TXT-008") and mod not in ("multiturn", "combination") \
+    if tid not in ("TXT-08", "TXT-008") and mod not in ("multiturn", "combination", "tool_call") \
             and not row.get("prompt", "").strip():
         warnings.append(f"{tid}: empty prompt (only TXT-08 is allowed to have empty prompt)")
 
@@ -72,6 +73,17 @@ for i, row in enumerate(rows):
     if mod in ("multiturn", "combination"):
         if fn and not os.path.exists(os.path.join("data/test", fn)):
             warnings.append(f"{tid}: primary file_name not found → data/test/{fn}")
+
+    # ── Tool call specific checks ──────────────────────────────────────────
+    if mod == "tool_call":
+        if "tools" not in row or not row["tools"]:
+            errors.append(f"{tid}: tool_call row missing 'tools'")
+        if "reference_tool" not in row:
+            errors.append(f"{tid}: tool_call row missing 'reference_tool'")
+        if fn:
+            full = os.path.join("data/test", fn)
+            if not os.path.exists(full):
+                errors.append(f"{tid}: file not found → {full}")
 
     # ── Structured output specific checks ─────────────────────────────────────
     if mod == "structured_output":
@@ -151,7 +163,7 @@ for r in rows:
 
 print(f"\n{'Modality':<18} {'Ready':>6} {'Pending':>8} {'Total':>7}")
 print("─" * 42)
-for mod in ["image", "audio", "text", "multiturn", "combination", "structured_output"]:
+for mod in ["image", "audio", "text", "multiturn", "combination", "structured_output", "tool_call"]:
     if mod not in by_mod:
         continue
     r = by_mod[mod].get("ready", 0)
