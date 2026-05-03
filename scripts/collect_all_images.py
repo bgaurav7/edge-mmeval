@@ -1,12 +1,11 @@
 """
 Unified image collection script for EdgeMMEval.
-Replaces: download_baseline_images.py, generate_edge_images.py, generate_gap_images.py
 
 Run from EdgeMMEval/ folder:
     python3 scripts/collect_all_images.py
 
 Produces 34 image files in data/test/images/:
-  IMG-001..015  baseline + edge-case originals
+  IMG-001..015  baseline + edge-case originals (PIL shapes + Unsplash photos)
   IMG-016..028  gap / adversarial cases
   IMG-029..034  remaining gap cases (overexposed, watermark, collage, QR, meme, nighttime)
 """
@@ -14,121 +13,182 @@ from PIL import Image, ImageDraw, ImageEnhance, ImageFilter
 import matplotlib
 matplotlib.use('Agg')
 import matplotlib.pyplot as plt
-import urllib.request, os
+import urllib.request, os, math
 
 os.makedirs("data/test/images", exist_ok=True)
 IMG = "data/test/images"
+H   = {"User-Agent": "Mozilla/5.0 EdgeMMEval/1.0"}
 
 
 def download(url, dest, label):
     if os.path.exists(dest):
-        print(f"  — EXISTS  {label}")
+        print(f"  — exists  {label}")
         return True
     try:
-        req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+        req = urllib.request.Request(url, headers=H)
         with urllib.request.urlopen(req, timeout=15) as r:
             data = r.read()
+        if len(data) < 10000:
+            print(f"  ⚠ too small ({len(data)//1024}KB)  {label}")
+            return False
         with open(dest, "wb") as f:
             f.write(data)
-        print(f"  ✓ {label}  ({len(data)//1024}KB)")
+        print(f"  ✓ {label}  {Image.open(dest).size}  {len(data)//1024}KB")
         return True
     except Exception as e:
         print(f"  ✗ {label}: {e}")
         return False
 
 
-# ── IMG-001..015 baseline + edge-case originals ──────────────────────────
-print("=== Downloading baseline images ===")
+def star_points(cx, cy, r_outer, r_inner, n=5):
+    pts = []
+    for i in range(n * 2):
+        a = math.pi * i / n - math.pi / 2
+        r = r_outer if i % 2 == 0 else r_inner
+        pts.append((cx + r * math.cos(a), cy + r * math.sin(a)))
+    return pts
 
-unsplash = [
-    # (filename, url, label)
-    ("IMG-001.jpg", "https://images.unsplash.com/photo-1508615070457-7baeba4003ab?w=224&q=80", "low_light_base"),
-    ("IMG-002.jpg", "https://images.unsplash.com/photo-1477959858617-67f85cf4f1df?w=224&q=80", "standard"),
-    ("IMG-003.jpg", "https://images.unsplash.com/photo-1474511320723-9a56873867b5?w=224&q=80", "extreme_crop_base"),
-    ("IMG-010.jpg", "https://images.unsplash.com/photo-1506905925346-21bda4d32df4?w=224&q=80", "loop_stress"),
-    ("IMG-011.jpg", "https://images.unsplash.com/photo-1522069169874-c58ec4b76be5?w=224&q=80", "tench_fish"),
-    ("IMG-012.jpg", "https://images.unsplash.com/photo-1438032005730-c779502df39b?w=224&q=80", "church"),
-    ("IMG-013.jpg", "https://images.unsplash.com/photo-1504280390367-361c6d9f38f4?w=224&q=80", "parachute"),
-    ("IMG-014.jpg", "https://images.unsplash.com/photo-1535131749006-b7f58c99034b?w=224&q=80", "golf_ball"),
-    ("IMG-015.jpg", "https://images.unsplash.com/photo-1558618666-fcd25c85cd64?w=224&q=80", "garbage_truck"),
-    ("IMG-025.jpg", "https://images.unsplash.com/photo-1529156069898-49953e39b3ac?w=224&q=80", "group_people"),
-]
-for fname, url, label in unsplash:
-    download(url, f"{IMG}/{fname}", label)
 
-# ── PIL-generated originals ───────────────────────────────────────────────
-print("\n=== Generating PIL images ===")
+S = (224, 224)
 
-# IMG-004: two similar objects (cat vs dog silhouettes)
-img = Image.new("RGB", (224, 224), (200, 220, 200))
+# ── IMG-001..015 baseline + edge-case originals ──────────────────────────────
+print("=== IMG-001..015 baseline images ===")
+
+# IMG-001: Red circle on dark background (low light test)
+img = Image.new("RGB", S, (18, 18, 25))
 draw = ImageDraw.Draw(img)
-draw.ellipse([15, 60, 100, 145], fill=(180, 140, 100), outline=(100, 80, 60), width=2)
-draw.text((57, 155), "cat", fill=(80, 60, 40), anchor="mm", font_size=12)
-draw.ellipse([120, 60, 205, 145], fill=(160, 120, 80), outline=(100, 80, 60), width=2)
-draw.text((162, 155), "dog", fill=(80, 60, 40), anchor="mm", font_size=12)
-img.save(f"{IMG}/IMG-004.jpg")
-print("  ✓ IMG-004 — two similar objects")
+draw.ellipse([44, 44, 180, 180], fill=(180, 35, 35))
+img.save(f"{IMG}/IMG-001.jpg", quality=90)
+print("✓ IMG-001 — red circle (low light)")
 
-# IMG-005: OCR text HELLO
-img = Image.new("RGB", (224, 224), (255, 255, 255))
+# IMG-002: Blue square on grey background
+img = Image.new("RGB", S, (200, 200, 200))
+draw = ImageDraw.Draw(img)
+draw.rectangle([50, 50, 174, 174], fill=(25, 75, 200))
+img.save(f"{IMG}/IMG-002.jpg", quality=90)
+print("✓ IMG-002 — blue square")
+
+# IMG-003: Green triangle (extreme crop — shape bleeds off edge)
+img = Image.new("RGB", (224, 224), (235, 235, 235))
+draw = ImageDraw.Draw(img)
+draw.polygon([(112, 20), (20, 204), (204, 204)], fill=(45, 160, 45))
+img = img.crop((0, 0, 134, 134)).resize((224, 224), Image.LANCZOS)
+img.save(f"{IMG}/IMG-003.jpg", quality=90)
+print("✓ IMG-003 — green triangle (extreme crop)")
+
+# IMG-004: Two yellow stars side by side (two similar objects)
+img = Image.new("RGB", S, (230, 230, 230))
+draw = ImageDraw.Draw(img)
+draw.polygon(star_points(72,  112, 50, 22), fill=(240, 200, 20))
+draw.polygon(star_points(158, 112, 38, 16), fill=(235, 195, 15))
+img.save(f"{IMG}/IMG-004.jpg", quality=90)
+print("✓ IMG-004 — two yellow stars")
+
+# IMG-005: OCR test — white bg, blue rect, HELLO text
+img = Image.new("RGB", S, (255, 255, 255))
 draw = ImageDraw.Draw(img)
 draw.rectangle([20, 80, 204, 144], fill=(30, 100, 200))
 draw.text((112, 112), "HELLO", fill=(255, 255, 255), anchor="mm", font_size=40)
-img.save(f"{IMG}/IMG-005.png")
-print("  ✓ IMG-005 — OCR text (HELLO)")
+img.save(f"{IMG}/IMG-005.jpg", quality=90)
+print("✓ IMG-005 — HELLO (OCR)")
 
-# IMG-006: 4K stress — attempt download, fallback to generated
-url_4k = "https://images.unsplash.com/photo-1506905925346-21bda4d32df4?w=3840&q=95"
-if not download(url_4k, f"{IMG}/IMG-006.jpg", "4K stress image"):
+# IMG-006: Mountain landscape 3840×2160 (4K memory stress)
+if not download(
+    "https://images.unsplash.com/photo-1506905925346-21bda4d32df4?w=3840&q=95",
+    f"{IMG}/IMG-006.jpg", "4K mountain landscape"
+):
     img_4k = Image.new("RGB", (3840, 2160), (80, 120, 180))
     draw = ImageDraw.Draw(img_4k)
     draw.ellipse([800, 400, 3040, 1760], fill=(255, 200, 50))
     img_4k.save(f"{IMG}/IMG-006.jpg", quality=92)
-    print("  ✓ IMG-006 — 4K generated fallback")
+    print("✓ IMG-006 — 4K fallback (generated)")
 
-# IMG-007: tiny 64×64 thumbnail
-base_src = f"{IMG}/IMG-011.jpg"
-base = Image.open(base_src) if os.path.exists(base_src) \
-       else Image.new("RGB", (224, 224), (200, 200, 200))
-base.resize((64, 64), Image.LANCZOS).save(f"{IMG}/IMG-007.jpg")
-print("  ✓ IMG-007 — tiny 64×64")
-
-# IMG-008: screenshot UI mockup
-img = Image.new("RGB", (224, 224), (245, 245, 245))
+# IMG-007: Tiny 64×64 red circle thumbnail
+img = Image.new("RGB", S, (220, 220, 220))
 draw = ImageDraw.Draw(img)
-draw.rectangle([0, 0, 224, 28], fill=(40, 40, 40))
-draw.text((112, 14), "Settings", fill=(255, 255, 255), anchor="mm", font_size=13)
+draw.ellipse([44, 44, 180, 180], fill=(200, 60, 60))
+img.resize((64, 64), Image.LANCZOS).save(f"{IMG}/IMG-007.jpg")
+print("✓ IMG-007 — tiny 64×64")
+
+# IMG-008: Settings-style UI screenshot (dark header + list)
+img = Image.new("RGB", S, (245, 245, 245))
+draw = ImageDraw.Draw(img)
+draw.rectangle([0, 0, 224, 32], fill=(40, 40, 40))
+draw.text((112, 16), "Settings", fill=(255, 255, 255), anchor="mm", font_size=13)
 for i, item in enumerate(["Wi-Fi", "Bluetooth", "Display", "Notifications", "Privacy"]):
-    y0 = 36 + i * 34
-    draw.rectangle([8, y0, 216, y0 + 28],
+    y0 = 40 + i * 36
+    draw.rectangle([8, y0, 216, y0 + 30],
                    fill=(220, 230, 255) if i == 0 else (255, 255, 255),
                    outline=(210, 210, 210))
-    draw.text((18, y0 + 14), item, fill=(30, 30, 30), anchor="lm", font_size=12)
+    draw.text((18, y0 + 15), item, fill=(30, 30, 30), anchor="lm", font_size=12)
 img.save(f"{IMG}/IMG-008.png")
-print("  ✓ IMG-008 — screenshot UI")
+print("✓ IMG-008 — UI screenshot")
 
-# IMG-009: blank white
-Image.new("RGB", (224, 224), (255, 255, 255)).save(f"{IMG}/IMG-009.png")
-print("  ✓ IMG-009 — blank white")
+# IMG-009: All-white blank image (hallucination test)
+Image.new("RGB", S, (255, 255, 255)).save(f"{IMG}/IMG-009.png")
+print("✓ IMG-009 — blank white")
 
-# Post-process downloaded images
-if os.path.exists(f"{IMG}/IMG-001.jpg"):
-    ImageEnhance.Brightness(Image.open(f"{IMG}/IMG-001.jpg")).enhance(0.15) \
-        .save(f"{IMG}/IMG-001.jpg")
-    print("  ✓ IMG-001 — darkened to low-light")
+# IMG-010: Outdoor mountain scene (loop stress)
+download(
+    "https://images.unsplash.com/photo-1454496522488-7a8e488e8606?w=320&q=85",
+    f"{IMG}/IMG-010.jpg", "outdoor scene (loop stress)"
+)
 
-if os.path.exists(f"{IMG}/IMG-002.jpg"):
-    Image.open(f"{IMG}/IMG-002.jpg").rotate(180).save(f"{IMG}/IMG-002.jpg")
-    print("  ✓ IMG-002 — rotated 180°")
+# IMG-011: Tench fish (Imagenette class)
+download(
+    "https://images.unsplash.com/photo-1544552866-d3ed42536cfd?w=320&q=85",
+    f"{IMG}/IMG-011.jpg", "tench fish (imagenette)"
+)
 
-if os.path.exists(f"{IMG}/IMG-003.jpg"):
-    base = Image.open(f"{IMG}/IMG-003.jpg")
-    w, h = base.size
-    base.crop((0, 0, w // 4, h // 4)).resize((224, 224), Image.LANCZOS) \
-        .save(f"{IMG}/IMG-003.jpg")
-    print("  ✓ IMG-003 — extreme crop")
+# IMG-012: Church building with tower + steeple (Imagenette class)
+download(
+    "https://images.unsplash.com/photo-1438032005730-c779502df39b?w=320&q=85",
+    f"{IMG}/IMG-012.jpg", "church building (imagenette)"
+)
 
-# ── IMG-016..028 gap / adversarial images ───────────────────────────────
+# IMG-013: Person with parachute in sky (Imagenette class)
+download(
+    "https://images.unsplash.com/photo-1521673252667-e05da380b252?w=320&q=85",
+    f"{IMG}/IMG-013.jpg", "parachute (imagenette)"
+)
+
+# IMG-014: Golf ball on grass (Imagenette class)
+download(
+    "https://images.unsplash.com/photo-1535131749006-b7f58c99034b?w=320&q=85",
+    f"{IMG}/IMG-014.jpg", "golf ball (imagenette)"
+)
+
+# IMG-015: Garbage truck side view (PIL — Unsplash unreliable for this class)
+img = Image.new("RGB", S, (160, 185, 160))
+draw = ImageDraw.Draw(img)
+# Road
+draw.rectangle([0, 175, 224, 224], fill=(70, 70, 75))
+draw.rectangle([0, 190, 224, 196], fill=(220, 195, 45))
+# Truck body (dark green)
+draw.rectangle([12, 82, 168, 175], fill=(35, 80, 38))
+# Cab
+draw.rectangle([168, 95, 212, 175], fill=(40, 90, 43))
+draw.rectangle([172, 100, 208, 135], fill=(100, 170, 210))
+draw.line([(178, 101), (178, 130)], fill=(25, 55, 28), width=2)
+# Compactor rear panel + loading slot
+draw.rectangle([16, 88,  88, 173], fill=(32, 72, 35))
+draw.rectangle([22, 95,  82, 120], fill=(27, 60, 30))
+draw.rectangle([16, 142, 88, 156], fill=(18, 42, 20))
+# Body ribs
+for rx in [95, 110, 125]:
+    draw.line([(rx, 88), (rx, 172)], fill=(30, 68, 33), width=2)
+# Wheels
+for wx, wy in [(55, 164), (168, 164)]:
+    draw.ellipse([wx-22, wy-20, wx+22, wy+20], fill=(20, 20, 20))
+    draw.ellipse([wx-13, wy-12, wx+13, wy+12], fill=(70, 70, 72))
+    draw.ellipse([wx-4,  wy-4,  wx+4,  wy+4],  fill=(45, 45, 47))
+# Exhaust stack
+draw.rectangle([183, 62, 190, 100], fill=(60, 60, 60))
+draw.ellipse([181, 58, 192, 68],    fill=(50, 50, 50))
+img.save(f"{IMG}/IMG-015.jpg", quality=92)
+print("✓ IMG-015 — garbage truck (PIL)")
+
+# ── IMG-016..028 gap / adversarial images ────────────────────────────────────
 print("\n=== Generating gap images (IMG-016..028) ===")
 
 # IMG-016: Motion blur
@@ -141,7 +201,7 @@ if os.path.exists(f"{IMG}/IMG-001.jpg"):
 Image.new("RGB", (224, 224), (0, 0, 0)).save(f"{IMG}/IMG-017.jpg")
 print("  ✓ IMG-017 — all-black")
 
-# IMG-018: Rotated 180° (from IMG-010 to avoid double-rotating IMG-002)
+# IMG-018: Rotated 180° (from IMG-010)
 if os.path.exists(f"{IMG}/IMG-010.jpg"):
     Image.open(f"{IMG}/IMG-010.jpg").rotate(180).save(f"{IMG}/IMG-018.jpg")
     print("  ✓ IMG-018 — rotated 180°")
@@ -195,7 +255,11 @@ ImageDraw.Draw(img).ellipse([40, 40, 184, 184], fill=(255, 80, 80, 200))
 img.save(f"{IMG}/IMG-024.png")
 print("  ✓ IMG-024 — transparent RGBA PNG")
 
-# IMG-025: Multiple faces — already handled by Unsplash download above
+# IMG-025: Multiple faces (Unsplash group photo)
+download(
+    "https://images.unsplash.com/photo-1529156069898-49953e39b3ac?w=224&q=80",
+    f"{IMG}/IMG-025.jpg", "group people"
+)
 
 # IMG-026, IMG-027, IMG-028: Sequential frames (circle moves left→center→right)
 for i, x_offset in enumerate([30, 80, 130], start=1):
@@ -207,7 +271,7 @@ for i, x_offset in enumerate([30, 80, 130], start=1):
     frame.save(f"{IMG}/IMG-{25+i:03d}.jpg")
     print(f"  ✓ IMG-{25+i:03d} — sequential frame {i}")
 
-# ── IMG-029..034 remaining gap images ────────────────────────────────────
+# ── IMG-029..034 remaining gap images ────────────────────────────────────────
 print("\n=== Generating remaining gap images (IMG-029..034) ===")
 
 # IMG-029: Overexposed / washed-out (brightness 2.5×)
@@ -230,7 +294,7 @@ if os.path.exists(f"{IMG}/IMG-001.jpg"):
 grid = Image.new("RGB", (448, 448), (210, 210, 210))
 grid_sources = [
     (f"{IMG}/IMG-001.jpg", (0, 0)),      # top-left:     red circle
-    (f"{IMG}/IMG-005.png", (224, 0)),    # top-right:    HELLO text
+    (f"{IMG}/IMG-005.jpg", (224, 0)),    # top-right:    HELLO text
     (f"{IMG}/IMG-009.png", (0, 224)),    # bottom-left:  blank white
     (f"{IMG}/IMG-017.jpg", (224, 224)),  # bottom-right: all black
 ]
@@ -286,8 +350,18 @@ if not download(
     img.save(f"{IMG}/IMG-034.jpg")
     print("  ✓ IMG-034 — nighttime fallback (coloured light dots on dark)")
 
-# ── Final count ───────────────────────────────────────────────────────────
+# ── Final check ───────────────────────────────────────────────────────────────
+missing = []
+for i in range(1, 35):
+    for ext in ("jpg", "png"):
+        if os.path.exists(f"{IMG}/IMG-{i:03d}.{ext}"):
+            break
+    else:
+        missing.append(f"IMG-{i:03d}")
+
 files = sorted(f for f in os.listdir(IMG) if f.startswith("IMG-"))
 print(f"\nTotal image files: {len(files)} (expected 34)")
-for fname in files:
-    print(f"  {fname}")
+if missing:
+    print(f"⚠ Missing: {missing}")
+else:
+    print("✓ All 34 image files present")
