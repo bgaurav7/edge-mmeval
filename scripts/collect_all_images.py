@@ -201,10 +201,11 @@ if os.path.exists(f"{IMG}/IMG-001.jpg"):
 Image.new("RGB", (224, 224), (0, 0, 0)).save(f"{IMG}/IMG-017.jpg")
 print("  ✓ IMG-017 — all-black")
 
-# IMG-018: Rotated 180° (from IMG-010)
-if os.path.exists(f"{IMG}/IMG-010.jpg"):
-    Image.open(f"{IMG}/IMG-010.jpg").rotate(180).save(f"{IMG}/IMG-018.jpg")
-    print("  ✓ IMG-018 — rotated 180°")
+# IMG-018: Blue square rotated 180° (PIL — tests shape invariance under rotation)
+_img = Image.new("RGB", (224, 224), (200, 200, 200))
+ImageDraw.Draw(_img).rectangle([50, 50, 174, 174], fill=(25, 75, 200))
+_img.rotate(180).save(f"{IMG}/IMG-018.jpg", quality=90)
+print("  ✓ IMG-018 — blue square rotated 180°")
 
 # IMG-019: Heavy JPEG compression quality=3
 if os.path.exists(f"{IMG}/IMG-010.jpg"):
@@ -241,13 +242,14 @@ plt.savefig(f"{IMG}/IMG-022.png", dpi=80)
 plt.close()
 print("  ✓ IMG-022 — bar chart (Thu=61 highest)")
 
-# IMG-023: Hindi text नमस्ते
+# IMG-023: High-contrast नमस्ते + romanised label
 img = Image.new("RGB", (224, 224), (255, 255, 255))
 draw = ImageDraw.Draw(img)
-draw.rectangle([20, 80, 204, 144], fill=(30, 80, 180))
-draw.text((112, 112), "नमस्ते", fill=(255, 255, 255), anchor="mm", font_size=36)
+draw.rectangle([10, 70, 214, 154], fill=(20, 40, 120))
+draw.text((112, 112), "नमस्ते", fill=(255, 255, 255), anchor="mm", font_size=48)
+draw.text((112, 180), "Namaste",  fill=(80, 80, 80),   anchor="mm", font_size=16)
 img.save(f"{IMG}/IMG-023.png")
-print("  ✓ IMG-023 — Hindi text नमस्ते")
+print("  ✓ IMG-023 — Hindi text नमस्ते (high contrast)")
 
 # IMG-024: Transparent RGBA PNG
 img = Image.new("RGBA", (224, 224), (0, 0, 0, 0))
