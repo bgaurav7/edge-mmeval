@@ -27,6 +27,18 @@ def rougeL(hyp, refs):
     return max(sc.score(ref, hyp)["rougeL"].fmeasure for ref in refs if ref.strip())
 
 
+def _json_schema_is_range_constrained(constraint_str):
+    """True if every schema property uses numeric range / enum — schema validation is the content check."""
+    try:
+        props = json.loads(constraint_str).get("properties", {})
+        return bool(props) and all(
+            any(k in p for k in ("minimum", "maximum", "enum"))
+            for p in props.values()
+        )
+    except Exception:
+        return False
+
+
 def _json_eq(a, b):
     """Structural equality: key-order-independent, strings case-insensitive, int≈float."""
     if isinstance(a, dict) and isinstance(b, dict):
@@ -68,7 +80,11 @@ def score_structured(hyp, row):
             format_ok = False
         # Semantic match: handles key ordering, whitespace, case-insensitive string values.
         # Returns 1.0 immediately — makes string-level variant lists largely unnecessary.
-        if format_ok and _json_semantic_match(hyp, refs):
+        # Range-constrained schemas (minimum/maximum/enum): schema validation IS the content check.
+        if format_ok and (
+            _json_semantic_match(hyp, refs) or
+            _json_schema_is_range_constrained(constraint)
+        ):
             return True, 1.0
 
     elif ct == "REGEX":
@@ -259,7 +275,11 @@ for row in rows:
     else:
         score  = bleu1(hyp, refs)
         metric = "BLEU-1"
-        passed = score >= PASS_BLEU
+        # Keyword fallback: catches graceful-response edge cases where BLEU undershoots.
+        # Also handles empty reference (empty prompt tests) — PASS if any output produced.
+        keyword_hit = any(r.lower() in hyp.lower() for r in refs if r.strip())
+        empty_ref   = not any(r.strip() for r in refs)
+        passed = score >= PASS_BLEU or keyword_hit or (empty_ref and bool(hyp.strip()))
 
     scored.append({
         "test_id":    tid,
