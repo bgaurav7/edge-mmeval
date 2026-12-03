@@ -55,7 +55,7 @@ row has a `test_id` (for example `IMG-001`, `STO-020`) and a `modality`.
 ```python
 from datasets import load_dataset
 
-ds = load_dataset("CortexSwarm/EdgeMMEval", split="test")
+ds = load_dataset("bgaurav7/edge-mmeval", split="test")
 print(ds[0])
 ```
 

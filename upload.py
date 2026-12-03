@@ -9,7 +9,7 @@ from huggingface_hub.errors import RepositoryNotFoundError
 from huggingface_hub.utils import HfHubHTTPError
 
 REPO_ROOT = Path(__file__).resolve().parent
-REPO_ID = "CortexSwarm/EdgeMMEval"  # ← change this
+REPO_ID = "bgaurav7/edge-mmeval"
 LOCAL_DIR = REPO_ROOT / "data/test"
 
 # Junk often picked up when browsing data/test on macOS / Windows
