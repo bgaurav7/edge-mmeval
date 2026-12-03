@@ -1,0 +1,52 @@
+name: dataset
+
+# Validates the dataset on every pull request. Publishes it to Hugging Face from
+# main only, after the "huggingface" environment is approved.
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+    paths:
+      - "data/**"
+      - "README.md"
+      - "upload.py"
+      - "scripts/validate.py"
+      - ".github/workflows/dataset.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - run: python scripts/validate.py
+
+  publish:
+    needs: validate
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    # Holds the token and the required reviewer.
+    environment: huggingface
+    concurrency:
+      group: publish-dataset
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - run: pip install "huggingface_hub==2.4.0"
+      - run: python upload.py
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
